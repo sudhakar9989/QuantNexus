@@ -1,0 +1,673 @@
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+% The preceding line is only needed to identify funding in the first footnote. If that is unneeded, please comment it out.
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{comment}
+\usepackage{url} 
+\usepackage{placeins}
+\usepackage{float}
+\usepackage{booktabs}
+\def\BibTeX{{\rm B\kern-.05em{\sc i\kern-.025em b}\kern-.08em
+    T\kern-.1667em\lower.7ex\hbox{E}\kern-.125emX}}
+\begin{document}
+
+\title{Context-Aware Feature Bank for Financial Forecasting}
+
+\author{
+\IEEEauthorblockN{
+Satish Vepuri,
+Sudhakar Koppula,
+Vineela Vaikunthapu,
+Maneesh Kumar Chintakindi}
+\IEEEauthorblockA{
+\textit{Department of Computer Science} \\
+\textit{University of North Texas} \\
+Denton, Texas \\
+\{SatishVepuri, SudhakarKoppula, VineelaVaikunthapu, ManeeshKumarChintakindi\}@my.unt.edu}
+}
+
+
+\maketitle
+
+\begin{abstract}
+Short-term stock movement prediction remains a challenging problem due to market noise, irregular news flow, and the nonlinear relationships between financial events and price dynamics. This study investigates whether a hybrid feature set, having technical indicators, FinBERT-derived sentiment, and transformer-based semantic embeddings,can predict 5-day and 10-day forward returns across multiple equities. Using a dataset of historical prices and headline news, we build supervised learning models based on Random Forests, XGBoost, LightGBM, and CatBoost, and evaluate them under both Multi-Ticker and Single-Ticker Data. The multi-ticker binary forecasts observed accuracies in the 52–56\% range, while the single-ticker walk-forward experiment on AAPL got 58\% accuracy. On comparing with previous literature, these results show that when sentiment and embeddings are aggregated at the daily level, it helps predict better market direction. The study discusses the strengths and limitations of combining market and news-based signals in common machine-learning models.
+\end{abstract}
+
+\begin{IEEEkeywords}
+Stock movement prediction, financial news, sentiment analysis, FinBERT, machine learning, technical indicators, embeddings.
+\end{IEEEkeywords}
+
+\section{Introduction}
+
+Financial markets are majorly unpredictable. The patterns in the stocks trading are caused by many factors such as fast-changing information, people response to news, investor behavior etc. Even then, people in finance and data science kept trying to understand these movements and still do, because even a small improvement in forecasting can lead to practical advantages in trading, portfolio management, or economic planning. In our project, we focus on one specific problem, which is, that if we can build a context-aware feature bank that mixes technical indicators, sentiment from FinBERT, and semantic embeddings to improve short-term stock-movement predictions (direction, not value)
+
+Our team believes that news can affect the market trend. So, we think that better feature engineering, extracting from news and technical indicators, can help with better predictive structure in noisy financial environments. Many studies, which will be discussed sometimes throughout the paper, have shown that traditional indicators such as moving averages or volatility have weak but real predictive power \cite{shynkevich2014, patel2015}, while news sentiment also affects market behavior, mainly negative sentiment which precedes downward trend \cite{tetlock2007}. Meanwhile, transformer-based language models have changed how financial text can be represented, offering deeper contextual understanding than earlier methods \cite{araci2019, malo2014}. However, these scattered signals only become meaningful when they are carefully engineered and combined into a unified feature space.
+
+Because of this, our position in the paper is that a structured and context-aware feature bank is essential for short-term financial forecasting, It must be built in a way that is both practical and aligned with responsible data-science practices. It should contain features from both the non-statistical measurements (news) and statistical (Technical Indicators). Feature engineering helps achieve this. How we select the features, aggregating news, ranking importance,  will influence the model behaviour and it's outputs.
+
+For our project we used the utilitarian ethical framework, which focuses on maximizing benefit while minimizing harm. This framework is particularly suitable because forecasting models impact a wide variety of stakeholders, investors, analysts, markets, and even sometimes public sentiment. A utilitarian view pushes us to consider not only predictive accuracy. But it also guided us to see if the engineered features of models are stable, transparent, and safe to use, especially in environments as sensitive as financial markets.
+
+This topic matters for several reasons. First, financial forecasting affects real economic decisions, and inaccurate or unstable models can mislead people or cause losses. Second, the recent rise of large language models and transformer-based embeddings has created new opportunities but also new risks, such as hidden bias or overfitting, that come directly from the feature engineering process. This will be seen in the subsequent sections of our own results. It shows that the way features are designed can change model performance. Technical indicators dominated the single-ticker results, while embeddings and sentiment became more important for multi-ticker predictions. Understanding these patterns helps researchers and practitioners build safer and more effective forecasting tools.
+
+Our paper discusses this topic, supported by data, visualizations, and comparisons to existing financial-prediction research.
+
+\section{Background}
+
+Before machine learning or transformer models existed, financial analysts mostly depended on price charts, trading volume, and a small group of technical indicators. Early studies showed that features like moving averages, momentum patterns, and volatility carry weak but real predictive information, even though markets behave noisily and often change direction without warning \cite{shynkevich2014, patel2015}. These methods shaped how people first thought about market prediction, and they stayed popular for many years because they were easy to compute and understand.
+
+As computational resource improved, researchers started trying machine-learning models such as decision trees, SVMs, and neural networks. These models were good at handling nonlinear patterns, but they still depended heavily on hand-crafted features built from price and volume. Around the same time, the idea that news could influence stock prices became more widely studied. A key turning point was Tetlock’s work, which showed that negative media tone tends to predict lower future returns \cite{tetlock2007}. After this, more groups began looking at textual data, especially headlines, earnings news, and financial articles.
+
+Early approaches to financial text were limited. Many systems used dictionary-based methods, or simple bag-of-words representations that ignored context. Afterwards, better text-processing ideas appeared. Some researchers used sparse SVMs to classify news \cite{luss2012}, while others designed models that captured sentiment in context instead of treating every word the same \cite{hagenau2013}. These improvements helped, but they still missed a lot of meaning because financial language can be subtle and sometimes ambiguous.
+
+Deep learning helped open a new path in model building. Event-based models, such as those proposed by Ding et al., represented each news item as a structured event, which allowed them to connect headlines more directly to price changes \cite{ding2014, ding2015}. LSTM-based architectures also became common, especially when combining sequences of news and price information \cite{hu2018, xu2018}. Around this period, transformer-based models were introduced, and they quickly became the preferred tools. FinBERT, trained specifically on financial text, improved sentiment extraction by understanding domain-specific patterns much better than general-purpose language models \cite{araci2019, malo2014}.
+
+At the same time, sentence-transformer models offered dense semantic embeddings that could capture topics, tone, and intent inside the headline. These embeddings became valuable features, especially in hybrid systems where both market data and text were used, like ours. They also created a challenge, embeddings are high-dimensional, often hundreds of numbers for a single headline, so deciding how to use or rank them became part of the feature-engineering process.
+
+Because financial data is messy, researchers have to make practical decisions that affect model performance. Many news datasets, including the one used in this project, do not contain exact timestamps for each headline. Some articles are repeated by different publishers, or appear on weekends or holidays. For this reason, daily aggregation,grouping all headlines by date and ticker,became a common approach in the literature \cite{luss2012}. This step smooths out noise but can also hide event-level dynamics, which is a known limitation in financial forecasting research.
+
+In our project, we worked with a dataset of daily market prices from Yahoo Finance \cite{yfinance2019} and more than 6{,}000 stocks’ headlines collected from multiple news platforms (Kaggle dataset \cite{aenlle2021}). We cleaned both datasets, aligned them by date, and engineered several types of features, technical indicators (MA10, MA20, volatility, RSI), FinBERT sentiment scores, and semantic embeddings from the MiniLM transformer. These features were then merged into a single panel for multi-ticker experiments, and also for a detailed walk-forward analysis on AAPL. The target variable was defined as the 5-day and 10-day forward return, which is a common prediction target in earlier research.
+% -------------------------------------------------------------------------
+% TABLE: DATASET SUMMARY 
+% -------------------------------------------------------------------------
+\begin{table}[H]
+\centering
+\caption{Dataset summary used for constructing the context-aware feature bank.}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{l c l}
+\hline
+\textbf{Feature Type} & \textbf{Count} & \textbf{Notes} \\
+\hline
+Technical Indicators & 4 & MA10, MA20, Volatility, RSI14 \\
+Sentiment Features & 3 & FinBERT positive/neutral/negative \\
+Embedding Dimensions & 384 & MiniLM-L6-v2 daily averaged embedding \\
+Raw News Headlines & 1,845,559 & Full Kaggle news dataset before filtering \\
+Price Records & 44,858 & Daily OHLCV rows across all valid tickers \\
+Tickers (Filtered) & $\sim$15 & After removing invalid tickers (initial top 25) \\
+Merged Dataset Rows & 44,858 & One row per (ticker, date) after feature merge \\
+\hline
+\end{tabular}%
+}
+\label{tab:dataset_background}
+\end{table}
+
+These studies explains why our project focuses so strongly on feature engineering. Almost every major improvement in financial prediction came from creating better ways to represent the information that markets react to. Our team made an effort to do the same.
+
+\section{Ethical Framework}
+
+For this project, we have considered utilitarianism framework to guide how we think about feature engineering in financial forecasting. Utilitarianism says that a decision is good if it brings the most benefit to the most people and avoids unnecessary harm. In our context of forecasting models, this framework helps us think about not only technical performance but also the impact that model decisions might have on real users, traders, or even the wider market.
+
+Feature engineering is not a neutral step. When we decide which indicators, embeddings, or sentiment scores to include, we shape how the model understands market information. For example, technical indicators such as moving averages or volatility show past price behavior, while FinBERT sentiment show how the market might emotionally react to new information \cite{tetlock2007, araci2019}. Transformer-based embeddings capture deeper meaning inside headlines, which can reveal economic patterns that simpler methods miss \cite{malo2014, ding2014}. These choices influence model outputs. Utilitarianism helped us evaluate whether our feature choices bring more benefit than risk.
+
+One more reason we chose utilitarian thinking is because financial forecasting affects several groups at the same time. Traders want reliable predictions so they can make informed decisions. Researchers want transparent feature sets that do not hide unstable signals. People managing portfolios or pensions depend on systems that do not behave unpredictably. Even the general public can be indirectly affected if forecasting tools distort market behavior during stressed conditions. So when we build a feature bank, we have to consider how each engineered feature contributes to model stability, clarity, and fairness.
+
+In our project, utilitarianism pushes us to avoid features that introduce hidden bias or noise. For example, daily-averaged sentiment might sometimes misrepresent fast-breaking events, and high-dimensional embeddings can overfit if not controlled. These issues can reduce accuracy or mislead users, which does not align with maximizing  benefit. We also use feature-importance analysis to identify which features contribute meaningfully to the models. Ranking features and producing a top-80\% cumulative list encourages transparency and helps prevent models from depending on unstable or low-value signals.
+
+This framework supports the idea that better-engineered features often reduce harm. When features are clean, consistent, and aligned with real market behavior, models become easier to interpret and more reliable. That means users can trust the predictions more, and the risk of harmful decisions caused by misleading signals becomes smaller. By looking at the project through a utilitarian lens, we treat our project as a responsibility, not just a technical task and validate how it influences the broader usefulness of the forecasting system.
+
+
+\section{Personal Position}
+Our position in regards to our project is that a structured and context-aware feature bank is essential for short-term financial forecasting, It must be built in a way that is both practical and aligned with responsible data-science practices. It should contain features from both the non-statistical measurements (news) and statistical (Technical Indicators). 
+
+\subsection{Mathematical View of the Feature Bank}
+ When we look at the data itself, we can see that the market signals we use have a very natural mathematical structure. Each trading day for a stock is basically a bundle of numbers and text-based features, and all of them can be written as a single vector.
+
+For a given day $t$, we can describe the feature bank as:
+\[
+x_t = [p_t, v_t, MA_{10,t}, MA_{20,t}, \sigma_{20,t}, s_t, e_t]
+\]
+
+where:
+\begin{itemize}
+    \item $p_t$ = OHLC price values
+    \item $v_t$ = volume
+    \item $MA_{10,t}, MA_{20,t}$ = moving averages
+    \item $\sigma_{20,t}$ = rolling volatility
+    \item $s_t = [pos_t, neg_t, neu_t]$ = FinBERT sentiment probabilities
+    \item $e_t \in \mathbb{R}^{384}$ = averaged embedding from MiniLM
+\end{itemize}
+
+Thus the final feature vector is high-dimensional:
+\[
+x_t \in \mathbb{R}^d, \quad d \approx 400
+\]
+
+This is exactly the type of input that tree-based models can handle well.
+
+The forward return that we predict is:
+\[
+r_{t,k} = \frac{C_{t+k} - C_t}{C_t}
+\]
+
+And the classification labels use a threshold $\theta = 0.004$:
+\[
+y_{t,k} =
+\begin{cases}
+1, & r_{t,k} > \theta \\
+-1, & r_{t,k} < -\theta \\
+0, & |r_{t,k}| \le \theta
+\end{cases}
+\]
+
+Binary labels remove the neutral case:
+\[
+y^{(2)}_{t,k} = \mathbb{I}(r_{t,k} > \theta)
+\]
+
+Mathematically, the problem reduces to learning a function:
+\[
+f : \mathbb{R}^d \rightarrow \{-1, 0, 1\}
+\]
+
+Tree-based ensemble models approximate this by averaging or boosting many weak learners. When the model accuracy rises above $0.5$, even by a small amount, there is a measurable predictive edge. For example , a classifier with accuracy $p = 0.56$ has:
+
+\[
+\text{Expected Advantage} = 2p - 1 = 0.12
+\]
+
+This means that if the model is used repeatedly, the predictions carry a statistically positive bias. Because of this, we personally believe that forming a structured feature bank helps us understand where these weak but meaningful signals actually come from.
+
+\subsection{Our View On Why This Feature Bank Is Useful and Ethically Acceptable}
+
+Our position is shaped by what we observed in the results. When we tested the feature bank in the multi-ticker case, the models consistently reached around $0.54$–$0.56$ accuracy for the 5-day and 10-day binary predictions. In the 3-class case, the numbers were lower but still above chance.
+
+% -------------------------------------------------------------------------
+% TABLE PLACEHOLDER , Multi-ticker performance
+% -------------------------------------------------------------------------
+\begin{comment}
+\begin{table}[H]
+\centering
+\caption{Comprehensive performance across all forecasting tasks (multi-ticker (MT) and AAPL)}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\textbf{Task} &
+\textbf{Random Forest} &
+\textbf{XGBoost} &
+\textbf{CatBoost} &
+\textbf{LightGBM} &
+\textbf{Ensemble} \\
+MT 3-Class (5-Day)   & 0.5065 & 0.4998 & 0.5015 & 0.4883 & 0.4011 \\
+MT 3-Class (10-Day)  & 0.5092 & 0.4931 & 0.4891 & 0.4843 & 0.3877 \\
+MT Binary (5-Day)    & 0.5460 & 0.5341 & 0.5423 & 0.5292 & 0.5430 \\
+MT Binary (10-Day)   & 0.5596 & 0.5400 & 0.5556 & 0.5281 & 0.5543 \\
+AAPL 3-Class (5-Day) & 0.4060 & 0.5500 & 0.4833 & 0.5222 & ---    \\
+AAPL 3-Class (10-Day)& 0.4722 & 0.4944 & 0.4890 & 0.5611 & ---    \\
+AAPL Binary (5-Day)  & 0.4333 & 0.5833 & 0.4833 & 0.5500 & ---    \\
+AAPL Binary (10-Day) & 0.5444 & 0.5830 & 0.5390 & 0.5830 & ---    \\
+
+\end{tabular}%
+}
+\label{tab:master_results_inverted}
+\end{table}
+\end{comment}
+\begin{table}[H]
+\centering
+\caption{Comprehensive performance across all forecasting tasks}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lccccc}
+\textbf{Task} &
+\textbf{Random Forest} &
+\textbf{XGBoost} &
+\textbf{CatBoost} &
+\textbf{LightGBM} &
+\textbf{Ensemble} \\
+
+MT 3-Class (5-Day)      & 0.5065 & 0.4998 & 0.5015 & 0.4883 & 0.4011 \\
+MT 3-Class (10-Day)     & 0.51 & 0.4931 & 0.4891 & 0.4843 & 0.3877 \\
+MT Binary (5-Day)       & 0.5460 & 0.5341 & 0.5423 & 0.5292 & 0.5430 \\
+MT Binary (10-Day)      & 0.5596 & 0.5400 & 0.5556 & 0.5281 & 0.5543 \\
+
+AAPL 3-Class (5-Day)    & 0.4060 & 0.5500 & 0.4833 & 0.5222 & ---    \\
+AAPL 3-Class (10-Day)   & 0.4722 & 0.4944 & 0.4890 & 0.5611 & ---    \\
+AAPL Binary (5-Day)     & 0.4333 & 0.5833 & 0.4833 & 0.5500 & ---    \\
+AAPL Binary (10-Day)    & 0.5444 & 0.5830 & 0.5390 & 0.5830 & ---    \\
+MT 3-Class (Technical only 10-Day) & 0.4651 & 0.4889 & 0.5178 & 0.4846 & --- \\
+MT Binary (Technical only 10-Day)  & 0.4901 & 0.4964 & 0.5144 & 0.5083 & --- \\
+\end{tabular}%
+}
+\label{tab:master_results_inverted}
+\end{table}
+
+
+The patterns in the feature importance plots also support the idea that our feature bank is structured in the right way. The Random Forest importances for the multi-ticker case showed that:
+\begin{itemize}
+    \item moving averages (MA10, MA20)
+    \item rolling volatility
+    \item returns
+\end{itemize}
+were consistently among the highest-ranked features.
+
+This is consistent with traditional financial theory, where short-term momentum and variability affect future returns.
+
+What surprised us is that a few embedding dimensions did show up in the top-10 list (refer Figure \ref{fig:multi_feat_10day}). That means the transformer embeddings were useful. They added small, fine-grained context that technical indicator features could not capture alone.
+
+% -------------------------------------------------------------------------
+% FIGURE PLACEHOLDER , Multi-ticker feature importance plot
+% -------------------------------------------------------------------------
+
+In the single-ticker AAPL walk-forward tests, the feature bank performed even better. The best models reached about $0.58$ accuracy for the 10-day binary predictions across rolling windows (reflected in the AAPL tables). The walk-forward plots show how LightGBM and XGBoost adapt better across market regimes, while the Random Forest stays stable but slightly lower.
+
+The top-80 feature lists we generated (refer TXT files \cite{topfeaturesmulti} ) also show how the cumulative importance rises quickly with the top technical features, and then slowly as the embedding features accumulate. It visually confirms that our approach of combining technical + sentiment + embedding dimensions creates a layered representation of the market.
+
+% -------------------------------------------------------------------------
+% FIGURE PLACEHOLDER , Cumulative importance curve
+% -------------------------------------------------------------------------
+
+
+
+Using the utilitarian ethical framework, we believe that this type of feature engineering provides more benefits than risks. The model is to not replace human judgement; but supports it. It gives analysts a way to see which features carry more weight, how news might influence prices, and whether certain market indicators are behaving normally or not.
+
+The results we obtained, are small but steady improvements over chance, especially the $\sim 0.56$ accuracy on Multi-Ticker,show that a feature bank offers a measurable edge. It does not guarantee profits. Instead, it helps people understand the market signals in a structured way.
+
+The mathematical structure also helps keep the model transparent. Technical features, sentiment vectors, and embeddings have clear definitions. The top-80 feature extraction that we saved into files makes the system more traceable. Anyone can inspect which features matter most and why the model might be predicting upward or downward movement.
+
+we personally think that this transparency aligns well with utilitarian ideas, if a method helps many people make better financial decisions and does not harm others, then it is ethically acceptable. Feature engineering is helps organizing existing data so that the predictive patterns are easier to see. In a noisy data like finance, even small improvements matter, and a feature bank makes these improvements possible in a clear, interpretable way.
+
+% -------------------------------------------------------------------------
+% FIGURE PLACEHOLDER , Walk-forward accuracy curves
+% -------------------------------------------------------------------------
+
+\section{Data Visualization Implementation}
+
+Our team performed data visualizations throughout the project to help us understand how the model and it's results were behaving. Along with result tables in the report, these plots help us with our interpretation. They showed the structure of the data in a way that is easy to understand.
+\subsection{Data Set:}
+
+Before modelling, we plotted the data to help us understand the details of the our data. Followed by statistics of the model
+The moving-average price chart (Figure \ref{Fig:02} shows a sample of how the closing price and the MA10 and MA20 curves move together over time. Even by eye, you can see small trend cycles where the price drifts upward when MA10 stays above MA20. This gave us confidence that these indicators actually represent something meaningful about short-term structure, and this is why they appear so strongly in the feature-importance list later.
+
+The headline count per ticker (Figure \ref{Fig:01}) plot shows how some companies receive a huge coverage, while others don't. This uneven distribution explains why we decided to filter down to the top tickers. If this is not done the embedding and sentiment features would be unreliable for sparsely covered stocks.
+
+We also looked at the distribution of headline lengths (Figure \ref{Fig:03}). This confirmed that the text being fed to FinBERT and MiniLM is quite varied. Some headlines are only a few characters, while others are long with 75 to 100 characters. This is important because averaging embeddings across the day assumes that the model sees enough text variety to form a meaningful daily signal.
+
+ When we compare the sentiment distribution over time with the actual return distribution plots, we observe an imbalance in data sentiments (refer Figure \ref{Fig:04}). There were many days where FinBERT labeled the news as mostly neutral, yet the price movement for the next 5 or 10 days was clearly directional. This is not an error or noise; it simply indicates that neutral language in headlines does not mean the stock will stay flat. Most financial news is written in a neutral tone even when the underlying event is important, so the sentiment scores do not represent the same idea as the neutral label in the prediction task. The sentiment model is describing the style of the text, but the direction label is describing the economic outcome.
+
+At the same time, when you look at the return distribution (Figure \ref{Fig:05}, \ref{Fig:06}), the data does not form clean clusters. The neutral region forms only a thin band around zero, and much of the movement sits outside it. This makes sense because normal market behaviour includes a lot of small jumps that are neither strongly up nor strongly down. The plots reminded us that financial returns are noisy by nature. This noise is not something we should try to filter out or smooth. In fact, the noise itself carries information about uncertainty and volatility. If the distribution suddenly becomes wider on certain dates, that usually means the market is reacting to something important, even if the news headline does not explicitly say so. Removing this variation would remove part of the market's own communication system.
+
+Figure \ref{Fig:07}, showed how our class distribution is for the machine learning modelling. Here, we see that the neural class is under represented. But, we cannot use class balancing techniques like SMOTE as that will introduce bias and variance leading to model's poor performance. This is uniques to data like financial news where each information has to be real to learn patterns and cannot learn from synthetic data. 
+
+So the visualizations shaped several modeling choices. They helped us see how uneven news coverage was, why we needed careful merging of daily features, and why the neutral class would always behave differently from the raw sentiment labels. They also made it clear that a lot of the randomness in the charts is part of the process, not something that should be cleaned away. The whole feature-bank idea grew from these plots, since they showed how different signals, prices, sentiment, embeddings, each capture different parts of the model.
+% -------------------------------------------------------------------------
+% FIGURE : Data
+% -------------------------------------------------------------------------
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{11.png}
+    \caption{Headline count per ticker}
+    \label{Fig:01}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{008.png}
+    \caption{Moving-average price with MA10 and MA20 indicators}
+    \label{Fig:02}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{10.png}
+    \caption{Distribution of headline lengths}
+    \label{Fig:03}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{12.png}
+    \caption{Distribution of daily mean sentiment}
+    \label{Fig:04}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{13.png}
+    \caption{10-day forward return distribution}
+    \label{Fig:05}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{14.png}
+    \caption{Sentiment vs.\ 10-day return}
+    \label{Fig:06}
+\end{figure}
+
+\begin{figure}[htbp]
+    \centering
+    \includegraphics[width=\linewidth]{15.png}
+    \caption{Class distribution of direction labels}
+    \label{Fig:07}
+\end{figure}
+
+\FloatBarrier 
+
+\subsection{Results}
+The walk-forward accuracy experiment results and feature importance plot indicate that there are a few insights regarding how the model behaves in various configurations. 
+
+\subsubsection{AAPL Walk-Forward Accuracy (3-Class and Binary)}
+
+The first two accuracy curves (Figure \ref{fig:aapl_win10_3class}, \ref{fig:aapl_win10_binary}) demonstrate the 10-day walk-forward results of AAPL stock ticker. LightGBM gave good performance with an accuracy of approximately 0.65 in the 3-class case, but drops consistently in the second window. The trend in this direction implies that the model overfits previous time periods. CatBoost, begins with a high value, but declines dramatically after the initial step. Random Forest has a less consistent but more steady trend throughout all windows.
+
+Coming to binary classification we have a slightly different dynamic. XGBoost begins with a definite advantage over others. However, in contrast to the 3-class arrangement, all models appear to pick up slightly at the final window. Once again LightGBM places first. What this implies is that as the problem is simplified to up/down movements, the instability is smooth in some places, and the models have a higher probability of identifying regular patterns.
+% -------------------------------------------------------------------------
+% FIGURE : AAPL
+% -------------------------------------------------------------------------
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{01.png}%
+    \caption{AAPL walk-forward accuracy curves, 3-class ten-day horizon.}
+    \label{fig:aapl_win10_3class}
+\end{figure}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{02.png}%
+    \caption{AAPL walk-forward accuracy curves, binary ten-day horizon.}
+    \label{fig:aapl_win10_binary}
+\end{figure}
+
+
+\subsubsection{Feature Importances}
+
+\paragraph{Multi-Ticker (10-Day) Feature Importances}
+
+Switching to the list of feature rankings, Figure \ref{fig:multi_feat_10day}, gives top 10 features of our model forr direction prediction. Technical indicators occupy the first place with ma20, volatility, ma10, close, low, and high occupying the first 8 in list. sumsent, the combined FinBERT sentiment score, is there, but with far less contribution than of the price-based indicators. Its bar is brief. After 200 or more cumulative features, mostly with extremely low importance, most embeddings (such as emb\_94, emb\_115, etc.) do they begin to make a difference.
+
+That informs us that although sentiment and text embeddings are present, they do not dominate the fundamental contribution made by market indicators in the multi-stock forecasting. Though the weight of them is not so big. When summed up, the 70 or so best embeddings, which are taken as a group, contribute approximately 21\% of all model importance (refer our txt file \cite{topfeaturesmulti}), which serves as evidence of their minor but significant contribution. 
+
+\paragraph{Single-Ticker (AAPL) Importances of Features}
+However, this reasoning change when it comes to the single-ticker model (APPLE: AAPL). The feature ranking on this feature is almost zero contribution on the embeddings. Although, in the list, emb\_251 and emb\_252 are on the top, there are no bars displayed. The implication of that is that their calculated significance was close to zero. The model was aware of them, and failed to utilize them. 
+
+Technical aspects, such as ma20, volatility, ma10 and price levels (open, close, high and low) almost dominate prediction. Even volume is more prominent than any text-based signal. It means that on a large volume and broadly covered stock such as AAPL, a numerical pattern was more valuable in the model than the news embedding.
+
+An interesting observation in this regard is that neutral news sentiment does not mean neutral price behavior. A firm can be inundated with news articles with a neutral rating on a language model, but depending on the circumstances, the market will respond in a positive or negative way. That may be one of the reasons why the neutral class in classification is poorly modeled, particularly when the density of neutral news is large, and there are not many actual sideways motions.
+
+Is it possible to eliminate this type of noise? Maybe not. Not all of it might be noise. The noise and signal are usually mixed in the financial markets. An example of these is the volatility which seems to be noisy but it shows the level of uncertainty or the level of divided investors. Therefore what might seem as useless information might be the hesitation in the market. Here is one of the areas in which embeddings may be useful, tuned or filtered more.
+
+
+% -------------------------------------------------------------------------
+% FIGURE : Features
+% -------------------------------------------------------------------------
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{05.png}%
+    \caption{Top ten Random Forest feature importances for the ten-day multi-ticker horizon.}
+    \label{fig:multi_feat_10day}
+\end{figure}
+\begin{comment}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=\linewidth]{06.png}%
+    \caption{Top ten Random Forest feature importances for the five-day multi-ticker horizon.}
+    \label{fig:multi_feat_5day}
+\end{figure}
+\end{comment}
+
+\begin{figure}[t]
+    \centering
+    \includegraphics[width=0.95\linewidth]{07.png}
+    \caption{AAPL 5 days feature-importance plot.}
+    \label{fig:aapl_feat_imp}
+\end{figure}
+
+
+With the below formula, we computed list of features contribution. 
+\[
+CI(k) = \sum_{i=1}^{k} I_{(i)},
+\]
+
+where $I_{(1)}, I_{(2)}, \ldots$ represent the feature importances sorted in descending order. We wrote code that saved features that contribute to 80\% of the model. This supported our decision to export the 'top 80\%' features into the feature-bank files that our team saved in txt files (\cite{topfeaturesmulti, topfeaturessingle}. It also showed that nearly 280 embedding dimensions contibuted to almost 50\% oof our model; though most of them had tiny weights. That observation gave us a more honest view of how much the textual side really contributed.
+
+In terms of implementation, we used matplotlib, seaborn, and sometimes pandas built-in plotting, because they gave us full control over labeling and scaling. We also avoided plots that looked overly polished, since clarity was more important for us than producing graphs that look like magazine figures. These visualizations helped us understand the model performance better. 
+
+\section{Rebuttal}
+
+Even though we feel that a context-aware feature bank is both useful and ethically acceptable, there are some counterarguments we would like to address. We chose three of the strongest criticisms/doubts we got while coding and writing this report. Below we have responded to each of them using evidence from our results tables, walk-forward plots, and feature-importance graphs.
+
+\subsection{Counterargument 1:}
+"Your feature bank isn’t strong enough because the accuracy is too close to random guessing."
+
+Someone might say that results like ours mean the feature bank has no real predictive structure. For example, the 3-class accuracy (MT for both 5 and 10 day predictions) was around 0.49–0.51, which is not far above a 0.33 baseline (1/3 rd probability for each class). Even the binary accuracy sits between 0.53 and 0.56, which is small. Looking at our results that was 56\% at best, when some of the other projects ML models give 80+ accuracy, one might think that. 
+
+\begin{table*}[t]
+    \centering
+    \caption{Benchmark comparison}
+    \label{tab:benchmark_comparison}
+    \begin{tabular}{llllc}
+        \hline
+        Study / Method & Setting & Input (high-level) & Task & Accuracy \\
+        \hline
+        Wong et al.~\cite{wong2014} & Multi-stock &
+        WSJ news + prices (latent factor) &
+        Next-day up/down (S\&P 500 etc.) & 0.557 \\[0.2em]
+        
+        Vargas et al.\ (SI-RCNN)~\cite{vargas2018} & Multi-stock &
+        Technical indicators + news articles &
+        Daily up/down & 0.568 \\[0.2em]
+
+        Li et al.\ (LSTM, 0003.HK)~\cite{li2020} & Single-stock &
+        Prices + technical + news sentiment &
+        3-class trend (HK stock) & 0.584 \\[0.2em]
+
+        Our best (multi-ticker) & Multi-stock &
+        Technical + FinBERT + embeddings &
+        10-day up/down & 0.560 \\[0.2em]
+
+        Our best (single-ticker, AAPL) & Single-stock &
+        Technical + FinBERT + embeddings &
+        10-day up/down (walk-forward) & 0.583 \\
+        \hline
+    \end{tabular}
+\end{table*}
+
+\textbf{Our Answer:} Accuracy in financial forecasting differs from normal classification tasks. A look at table \ref{tab:benchmark_comparison}, shows results from prior studies done. They indicate similar results to our work. For example, our multi-ticker 10-day binary score of 0.560, and our AAPL walk-forward best of 0.583, fall in this cluster. This proves that our models accuracy is actually normal and expected for this type of dataset.
+
+Financial data, especially with something like our dataset has lot of volatility. This looks like noise and is caused by noise (many factors such as politics, people's psychology etc). This noise has information that dictates the market and thus cannot be filtered out. You will not get 80\% accuracy on such data. You might if the model is probably cheating or the data is super clean (specific company, country, time period, train and test data lie in same market direction). Our feature bank performs realistically and in line with the literature.
+
+\subsection{Counterargument 2:} 
+"Daily news aggregation destroys most of the signal, so using sentiment and embeddings doesn’t really help."
+
+This criticism focuses on how we aggregated headlines. Since many headlines share the same date but have no exact timestamps, we averaged sentiment and embeddings into a single daily value. Do so, compresses too much information and reduces the usefulness of the feature bank.
+
+\textbf{Our Answer:} Daily aggregation does limits the power of embeddings and sentiment as seen in our feature-importance plots. In the single-ticker case, almost no embedding dimension appears in the top 10. Technical indicators dominate (refer Figure \ref{fig:aapl_feat_imp}). But, this does not prove embeddings are useless,it only shows that embeddings are more stock-specific.
+
+For Multi-Ticker case, two embedding dimensions moved into the top 10 (refer Figure\ref{fig:multi_feat_10day}). This small but real shift means that the embeddings do carry useful signals, but, they appear only when the model focuses on one company instead of mixing many together. That pattern is actually consistent with prior work that uses event-level or company-specific embeddings.
+
+So the criticism is partly right. Daily aggregation weakens the text signal, but the feature bank still captures enough structure to boost performance in the Multi-Ticker.
+
+\subsection{Counterargument 3:}
+
+“Financial Market is all about number, Why add news embeddings at all? Technical indicators should be enough."
+
+Some people believe that news-based features don’t add value. They say that given the mathematical nature of financial market that deals with the probabilities technical indicators alone already reflect everything important. The logic is that prices react quickly, so the technical indicators should encode whatever information markets already absorbed. This view is common in older technical-analysis literature and even appears indirectly in studies like Ballings et al. \cite{ballings2015}. They cite that technical models alone give reasonably good accuracy.
+
+\textbf{Our Answer:} Our results show that technical indicators only model do have accuracy similar to news + technical indicators model accuracy. The 3-class models are found to be approximately 0.47-0.52 accurate in the multi-ticker 10-day technical-only model and the binary models are found to be about 0.49-0.51, respectively, based on the algorithm (see Table \ref{tab:master_results_inverted}). Hence a pure price-based model is not totally useless. It measures trend, volatility and to a degree mean-reversion through the numbers.
+
+However, when we factor in news features, the findings differ, particularly to the binary tasks. In the multi-ticker binary experiment, for 10 day, accuracy increases by adding both daily FinBERT sentiment and the 384-dimensional MiniLM embeddings to all tree models, coming between 53-56 \% (refer table \ref{tab:master_results_inverted}). This is a 5\% leap from technical indicator only model. That is a non-trivial jump that would not appear if technical indicators were already capturing everything.
+
+The reason being, technical indicators just consider the price movement and volume. They inform us on the manner of movement of the market but not on why it may move tomorrow. News items are infused with exogenous information, like lawsuits, product announcements, macro announcements, earnings announcements, regulatory announcements. Most of these shocks are not seen in the chart till they strike, but they are headlined instantly. It is precisely because the previous hybrid models that combine prices with news, such as the event-based model by Ding et al. \cite{ding2014} or the FinBERT+LSTM framework by Li et al \cite{li2020}, are more likely to be successful in their experiments compared to technical-only systems only.
+
+Contrarily, the AAPL Experiments were done using only technical indicators. The reason being when we used embeddings, the model performance was capped to approximately 44.5\%. When we observe the feature plot (refer Figure \ref{fig:aapl_feat_imp}), we see that no contribution is made by embeddings. In fact it distorts model learning, thus reduced performance. This is opposite for the case of Multi-Ticker. So, it is a matter of which model to use when.
+
+\section{Conclusion}
+
+This project gave our team a clearer idea of what can and cannot be captured when building a context-aware feature bank for financial forecasting. By combining technical indicators, FinBERT sentiment, and transformer-based embeddings, we tested whether a richer feature space leads to more stable predictions of short-term stock movements. The results from both the multi-ticker and the single-ticker experiments showed that the approach has real value, even if the gains appear modest at first glance. In several setups, especially in the multi-ticker tests, gradient-boosting models reached around 0.56 accuracy for directional prediction. It's a 5\% leap from only technical features. This might not seem large, but it lines up closely with what other studies reported for similar problems \cite{li2020, vargas2018, wong2014}, which tells us that our feature bank is capturing meaningful financial structure.
+
+Binary prediction showed more improvement compared to 3-class. This is due to the neutral class being negligible. We did look if we can counter this. But, the best way we found was in data collection stage and not model building. Technical indicators, especially moving averages and volatility, still drive most model decisions. Sentiment and embeddings do help, but they act more like fine-tuning signals instead of strong, independent predictors. This mix reinforces the idea that markets react to both price history and new information, but daily-level text features may be too coarse to dominate the prediction. Even so, the fact that some embedding dimensions surfaced in the Multi-Ticker results suggests that semantic context has useful weight when the model focuses on only one stock.
+
+Working through this project also made our team more aware of the ethical side of feature engineering. Using sentiment or embeddings that summarize public news is acceptable when the work is transparent and does not cause unfair advantages. With the framework we selected, we tried to keep our decisions fair to market participants while still exploring ways to improve forecasting. The transparency of the feature bank, along with open reporting of errors and limitations, matches with that goal.
+
+The project helped us do real forecasting tasks later. Even a small improvement in predicting whether a stock is going up or down can be meaningful for risk control. Having a feature bank that can be plugged into different models or markets helps us understand a country’s financial conditions in a more structured way. If the model says the probability of an upward move is above 0.55 or 0.60 for certain economic periods, that carries practical value when decisions must be made quickly.
+
+In future, people can take up this work to better the prediction. Using intraday timestamps, event-level sentiment, or topic modeling could help capture the sudden shocks that daily averages miss. As, pipeline we built is a step in that direction. It shows how engineered features, when aligned with an ethical approach and careful testing, can support financial forecasting without overclaiming what machine learning can deliver.
+\section{APPENDIX}
+\subsection{Work Contribution}
+\begin{itemize}
+    \item Satish Vepuri: Introduction, Background, Data Pre-Processing.
+    \item SudhakarKoppula: Single Ticker AAPL
+    \item Vineela Vaikunthapu: Multi Ticker 
+    \item Maneesh Kumar Chintakindi: Feature Engineering, conclusion
+\end{itemize}
+
+\subsection{Presentation link}
+Link : "https://youtu.be/9BV1K6SrI2Y?si=IHQUa7FTwsrEtJfY"
+
+\subsection{GitHub Link}
+Link:"https://github.com/satishvepuri/Feature-Engineering"
+\begin{thebibliography}{99}
+
+\bibitem{shynkevich2014}
+A. Shynkevich, T. McGinnity, S. Coleman, and A. Belatreche, 
+``Forecasting movements of individual stocks: A comparison of technical and hybrid financial models,'' 
+\textit{IEEE Transactions on Neural Networks and Learning Systems}, vol. 25, no. 12, pp. 2375–2389, 2014.
+
+\bibitem{patel2015}
+J. Patel, S. Shah, P. Thakkar, and K. Kotecha, 
+``Predicting stock and stock price index movement using trend deterministic data preparation and machine learning techniques,'' 
+\textit{Expert Systems with Applications}, vol. 42, no. 1, pp. 259–268, 2015.
+
+\bibitem{chen2016}
+T. Chen and C. Guestrin, 
+``XGBoost: A scalable tree boosting system,'' 
+in \textit{Proc. 22nd ACM SIGKDD Int. Conf. Knowledge Discovery and Data Mining}, 2016, pp. 785–794.
+
+\bibitem{kara2011}
+Y. Kara, M. Boyacioglu, and \"{O}. K. Baykan, 
+``Predicting direction of stock price index movement using artificial neural networks and support vector machines,'' 
+\textit{Expert Systems with Applications}, vol. 38, no. 5, pp. 5311–5319, 2011.
+
+\bibitem{ballings2015}
+M. Ballings, D. Van den Poel, N. Hespeels, and R. Gryp, 
+``Evaluating multiple classifiers for stock price direction prediction,'' 
+\textit{Expert Systems with Applications}, vol. 42, no. 20, pp. 7046–7056, 2015.
+
+\bibitem{tetlock2007}
+P. C. Tetlock, 
+``Giving content to investor sentiment: The role of media in the stock market,'' 
+\textit{The Journal of Finance}, vol. 62, no. 3, pp. 1139–1168, 2007.
+
+\bibitem{luss2012}
+R. Luss and A. d’Aspremont, 
+``Predicting abnormal returns from news using text classification,'' 
+\textit{Quantitative Finance}, vol. 12, no. 9, pp. 1395–1419, 2012.
+
+\bibitem{hagenau2013}
+M. Hagenau, M. Liebmann, and D. Neumann, 
+``Automated news reading: Stock price prediction based on financial news using context-aware sentiment analysis,'' 
+\textit{Decision Support Systems}, vol. 55, no. 3, pp. 685–697, 2013.
+
+\bibitem{araci2019}
+D. Araci, 
+``FinBERT: Financial sentiment analysis with pre-trained language models,'' 
+\textit{arXiv preprint arXiv:1908.10063}, 2019.
+
+\bibitem{malo2014}
+P. Malo et al., 
+``Good debt or bad debt: Detecting semantic orientations in financial news using supervised machine learning,'' 
+\textit{Journal of the Association for Information Science and Technology}, vol. 65, no. 4, pp. 782–796, 2014.
+
+\bibitem{chen2019}
+C. Chen, Z. Chen, and N. Chen, 
+``Financial news sentiment analysis based on deep learning,'' 
+\textit{Computational Intelligence and Neuroscience}, 2019.
+
+\bibitem{ding2014}
+X. Ding, Y. Zhang, T. Liu, and J. Duan, 
+``Using structured events to predict stock price movement,'' 
+in \textit{Proc. EMNLP}, 2014, pp. 1415–1425.
+
+\bibitem{ding2015}
+X. Ding, Y. Zhang, T. Liu, and J. Duan, 
+``Deep learning for event-driven stock prediction,'' 
+in \textit{Proc. IJCAI}, 2015, pp. 2327–2333.
+
+\bibitem{hu2018}
+Z. Hu et al., 
+``StockNet: Predicting stock price movements using social media and financial news,'' 
+in \textit{Proc. ACL Workshop on NLP and Financial Text Mining}, 2018.
+
+\bibitem{xu2018}
+K. Xu and W. Cohen, 
+``Stock movement prediction from tweets and historical prices,'' 
+in \textit{Proc. ACL}, 2018.
+
+\bibitem{yang2020}
+Y. Yang, L. Qin, and H. Wang, 
+``Evaluation of pretrained language models for stock movement prediction,'' 
+in \textit{Proc. COLING}, 2020.
+
+\bibitem{chen2022}
+Y. Chen, X. Wu, and Y. Xu, 
+``BERT-based financial news modeling for stock movement prediction,'' 
+\textit{Applied Soft Computing}, vol. 112, p. 107723, 2022.
+
+\bibitem{li2021}
+X. Li, P. Qin, W. Jiang, and Y. Chen, 
+``Hybrid news–technical analysis for stock movement prediction using FinBERT and LSTM,'' 
+\textit{Finance Research Letters}, vol. 39, p. 101614, 2021.
+
+\bibitem{jiang2023}
+W. Jiang et al., 
+``An empirical evaluation of machine learning methods for stock movement prediction,'' 
+\textit{Expert Systems with Applications}, vol. 213, p. 118849, 2023.
+
+\bibitem{aenlle2021}
+M. Aenlle, 
+``Massive Stock News Analysis DB for NLP \& Backtests,'' 
+Kaggle Dataset, 2021.
+
+\bibitem{yfinance2019}
+yfinance Developers, 
+``yfinance: Yahoo! Finance market data downloader,'' 
+Python package, 2019.
+
+\bibitem{mitter2004}
+J. Mittermayer, 
+``Forecasting intraday stock price trends with text mining techniques,'' 
+in \textit{Proc. HICSS}, 2004.
+
+\bibitem{schumaker2009}
+R. Schumaker and H. Chen, 
+``A quantitative stock prediction system based on financial news,'' 
+\textit{Information Processing and Management}, vol. 45, no. 5, pp. 571–583, 2009.
+
+\bibitem{li2020}
+X. Li et al., 
+``Incorporating stock prices and news sentiments for stock market prediction: A case of Hong Kong,'' 
+\textit{Information Processing \& Management}, vol. 57, no. 5, p. 102212, 2020.
+
+\bibitem{vargas2018}
+M. R. Vargas, B. A. Silva, and G. L. P. e Silva, 
+``Deep learning for stock market prediction using technical indicators and financial news articles,'' 
+in \textit{Proc. IJCNN}, 2018.
+
+\bibitem{wong2014}
+F. M. F. Wong, Z. Liu, and M. Chiang, 
+``Stock market prediction from WSJ: Text mining via sparse matrix factorization,'' 
+\textit{arXiv preprint arXiv:1406.7330}, 2014.
+
+\bibitem{kumbure2021}
+M. M. Kumbure et al., 
+``Machine learning techniques and data for stock market forecasting: A review,'' 
+\textit{Expert Systems with Applications}, vol. 177, p. 114800, 2021.
+
+\bibitem{liSurvey}
+X. Li et al., 
+``Stock market prediction using machine learning: A survey,'' internal review.
+
+\bibitem{topfeaturesmulti}
+Feature Engineering Project Folder, ``multi ticker top features,'' internal project document, 2025.
+
+\bibitem{topfeaturessingle}
+Feature Engineering Project Folder, ``single ticker top features,'' internal project document, 2025.
+
+\end{thebibliography}
+
+
+
+
+\end{document}

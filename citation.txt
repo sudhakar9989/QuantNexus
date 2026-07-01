@@ -1,0 +1,11 @@
+Yauheniya Shynkevich, T.M. McGinnity, Sonya A. Coleman, Ammar Belatreche, Yuhua Li,
+Forecasting price movements using technical indicators: Investigating the impact of varying input window length,
+Neurocomputing,
+Volume 264,
+2017,
+Pages 71-88,
+ISSN 0925-2312,
+https://doi.org/10.1016/j.neucom.2016.11.095.
+(https://www.sciencedirect.com/science/article/pii/S0925231217311074)
+Abstract: The creation of a predictive system that correctly forecasts future changes of a stock price is crucial for investment management and algorithmic trading. The use of technical analysis for financial forecasting has been successfully employed by many researchers. Input window length is a time frame parameter required to be set when calculating many technical indicators. This study explores how the performance of the predictive system depends on a combination of a forecast horizon and an input window length for forecasting variable horizons. Technical indicators are used as input features for machine learning algorithms to forecast future directions of stock price movements. The dataset consists of ten years daily price time series for fifty stocks. The highest prediction performance is observed when the input window length is approximately equal to the forecast horizon. This novel pattern is studied using multiple performance metrics: prediction accuracy, winning rate, return per trade and Sharpe ratio.
+Keywords: Stock price prediction; Financial forecasting; Technical trading; Decision making
